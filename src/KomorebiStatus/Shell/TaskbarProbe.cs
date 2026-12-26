@@ -21,16 +21,7 @@ internal static class TaskbarProbe
             nint handle = 0;
             while ((handle = Native.FindWindowEx(0, handle, className, null)) != 0)
             {
-                try
-                {
-                    if (Probe(handle) is { } bar) results.Add(bar);
-                }
-                catch (Exception ex) when (ex is COMException or InvalidOperationException or
-                    ElementNotAvailableException or UnauthorizedAccessException or ArgumentException
-                    or System.ComponentModel.Win32Exception or TimeoutException or NotSupportedException)
-                {
-                    // Explorer can replace its controls during a scan. Retry on the next tick.
-                }
+                if (Probe(handle) is { } bar) results.Add(bar);
             }
         }
         return results;
@@ -49,7 +40,15 @@ internal static class TaskbarProbe
         var edge = Placement.VisibleBand(ref rect, info, scale);
         bool vertical = edge is TaskbarEdge.Left or TaskbarEdge.Right;
         if ((vertical ? rect.Width : rect.Height) < 22 * scale) return null;
-        var blocks = ReadControls(handle, rect, vertical);
+        Segment[] blocks;
+        try { blocks = ReadControls(handle, rect, vertical); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or
+            ElementNotAvailableException or UnauthorizedAccessException or ArgumentException
+            or System.ComponentModel.Win32Exception or TimeoutException or NotSupportedException)
+        {
+            // Keep the verified parent geometry if Explorer temporarily hides its UIA tree.
+            blocks = [];
+        }
         return new TaskbarInfo(handle, monitor, info, rect.Left - origin.X, rect.Top - origin.Y,
             rect.Width, rect.Height, scale, blocks, edge);
     }

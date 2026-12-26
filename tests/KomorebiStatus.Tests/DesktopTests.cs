@@ -37,6 +37,7 @@ internal static partial class Tests
     {
         var bars = await Task.Run(TaskbarProbe.Scan);
         var bar = bars.First(b => b.Primary);
+        await VerifyTaskbarRefreshAsync(bar);
         if (bar.Vertical)
         {
             await VerifyVerticalStripAsync(bar, new(), "native-side");

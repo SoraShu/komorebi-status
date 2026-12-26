@@ -17,7 +17,7 @@ internal sealed class TaskbarHost : IDisposable
     private readonly StatusModel _model;
     private readonly Action<TaskbarInfo, Tab, FrameworkElement> _open;
     private int _x, _y, _width, _height;
-    private bool _placed;
+    private bool _placed, _refreshPending;
     public nint Handle => _source.IsDisposed ? 0 : _source.Handle;
     public FrameworkElement Root => _root;
     public TaskbarInfo Bar { get; private set; }
@@ -42,11 +42,14 @@ internal sealed class TaskbarHost : IDisposable
     public bool Valid => Handle != 0 && Native.IsWindow(Handle) &&
         Native.GetAncestor(Handle, 1) == Bar.Handle;
 
+    // Preserve both the HWND and its last measured footprint during a missing
+    // reading. Replay any state/theme changes once we can safely lay out again.
+    public void DeferRefresh() => _refreshPending = true;
+
     public bool Update(TaskbarInfo bar, Palette palette, bool refresh)
     {
         if (!Valid) return false;
-        bool resized = bar.Edge != Bar.Edge || bar.Scale != Bar.Scale || bar.Thickness != Bar.Thickness ||
-            bar.X != Bar.X || bar.Y != Bar.Y || bar.Monitor != Bar.Monitor;
+        bool resized = !bar.SameGeometry(Bar);
         Bar = bar;
         var screen = _model.Screen(bar);
         if (_model.State != null && screen == null) return false;
@@ -62,10 +65,11 @@ internal sealed class TaskbarHost : IDisposable
         int thickness = Math.Min(limit, (int)Math.Floor(bar.Thickness / bar.Scale) - 2);
         bool alignEnd = _model.Preferences.Position == Anchor.Right;
         var (x, y, width, height) = bar.ChildBounds(gap.Value, alignEnd, Pixels(Length(available)), Pixels(thickness));
-        if (!_placed || refresh || resized || width != _width || height != _height)
+        if (!_placed || refresh || _refreshPending || resized || width != _width || height != _height)
         {
             var strip = new Strip(_model, palette, bar, (tab, trigger) => _open(Bar, tab, trigger));
             _root.Child = strip.Create(screen, available, thickness);
+            _refreshPending = false;
         }
 
         if (!_placed || (x, y, width, height) != (_x, _y, _width, _height) ||

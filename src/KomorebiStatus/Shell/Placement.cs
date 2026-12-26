@@ -3,6 +3,7 @@ namespace KomorebiStatus.Shell;
 // The stored Left/Right preferences map to top/bottom on a vertical taskbar.
 internal enum Anchor { Auto, Left, Right }
 internal enum TaskbarEdge { Bottom, Top, Left, Right }
+internal enum PlacementAction { Place, Keep, Wait, Full }
 internal readonly record struct Segment(int Start, int End)
 {
     public int Length => End - Start;
@@ -50,7 +51,18 @@ internal static class Placement
         return new(Math.Max(0, start), Math.Min(vertical ? bar.Height : bar.Width, end));
     }
 
-    // Empty detection results are unknown, not evidence of an empty taskbar.
+    // Start and Search can hide every Explorer control for the entire time
+    // they are open. An empty reading cannot justify moving or adding a widget.
+    public static PlacementAction Decide(TaskbarInfo bar, TaskbarInfo? attached)
+    {
+        if (bar.Occupied.Length == 0)
+            return attached != null && bar.SameGeometry(attached) ? PlacementAction.Keep : PlacementAction.Wait;
+
+        int minimum = (int)Math.Ceiling(32 * bar.Scale);
+        return Pick(bar.Length, bar.Occupied, bar.Scale, Anchor.Auto, minimum, minimum) == null
+            ? PlacementAction.Full : PlacementAction.Place;
+    }
+
     public static Segment? Pick(int length, IEnumerable<Segment> occupied, double scale,
         Anchor anchor, int desired, int minimum)
     {
@@ -84,6 +96,10 @@ internal sealed record TaskbarInfo(nint Handle, nint Monitor, Native.MonitorInfo
     public bool OpensForward => Edge is TaskbarEdge.Left or TaskbarEdge.Top;
     public int Length => Vertical ? Height : Width;
     public int Thickness => Vertical ? Width : Height;
+
+    public bool SameGeometry(TaskbarInfo other) =>
+        Handle == other.Handle && Monitor == other.Monitor && Edge == other.Edge && Scale == other.Scale &&
+        X == other.X && Y == other.Y && Width == other.Width && Height == other.Height;
 
     // Auto-hide can move the taskbar between scans.
     public int? CrossStart()

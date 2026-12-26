@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using KomorebiStatus.Shell;
@@ -10,7 +8,7 @@ namespace KomorebiStatus;
 
 internal sealed partial class StatusApplication
 {
-    private readonly Dictionary<nint, TaskbarHost> _hosts = new();
+    private readonly TaskbarHosts _hosts = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly DispatcherTimer _redraw = new() { Interval = TimeSpan.FromMilliseconds(28) };
     private List<TaskbarInfo> _bars = [];
@@ -18,7 +16,6 @@ internal sealed partial class StatusApplication
     private Flyout _flyout = null!;
     private Forms.NotifyIcon _tray = null!;
     private Palette _palette = null!;
-    private bool _warned;
     private System.Drawing.Icon _icon = null!;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -84,38 +81,9 @@ internal sealed partial class StatusApplication
             _palette = new Palette(dark);
             redraw = true;
         }
-        var keep = new HashSet<nint>();
-        foreach (var bar in _bars)
-        {
-            if (_model.State != null ? _model.Screen(bar) == null : !bar.Primary) continue;
-            if (Placement.Pick(bar.Length, bar.Occupied, bar.Scale, _model.Preferences.Position, 100,
-                (int)Math.Ceiling(32 * bar.Scale)) == null) continue;
-            try
-            {
-                if (!_hosts.TryGetValue(bar.Handle, out var host) || !host.Valid)
-                {
-                    host?.Dispose();
-                    _hosts[bar.Handle] = host = new TaskbarHost(bar, _model, (current, tab, trigger) =>
-                        _flyout.Show(tab, current, trigger, _palette));
-                }
-                if (host.Update(bar, _palette, redraw)) keep.Add(bar.Handle);
-            }
-            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or COMException)
-            {
-                // A new taskbar handle can appear between discovery and attachment.
-            }
-        }
-        foreach (var handle in _hosts.Keys.Except(keep).ToArray())
-        {
-            _hosts[handle].Dispose();
-            _hosts.Remove(handle);
-        }
-        if (_hosts.Count > 0) _warned = false;
-        else if (_bars.Count != 0 && !_warned)
-        {
-            _warned = true;
+        if (_hosts.Refresh(_bars, _model, _palette, redraw, (current, tab, trigger) =>
+            _flyout.Show(tab, current, trigger, _palette)))
             Warn("暂时没有可用的任务栏空位。点击托盘图标仍可操作，出现空位时会自动恢复。");
-        }
         string status = _model.IsPreview ? "预览模式" : _model.State == null ? "等待连接" :
             _model.State.Paused ? "已暂停" : $"工作区 {_model.State.Focused.Current.Name}";
         string title = $"Komorebi Status · {status}";
@@ -128,7 +96,7 @@ internal sealed partial class StatusApplication
         _stop.Cancel();
         _redraw.Stop();
         _flyout?.Close();
-        foreach (var host in _hosts.Values) host.Dispose();
+        _hosts.Dispose();
         _tray?.Dispose();
         _icon?.Dispose();
         _model?.Dispose();

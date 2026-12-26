@@ -45,6 +45,18 @@ internal static partial class Tests
             Check(bar.Edge == edge && bar.Width == width && bar.Height == screen.Height, "native side window detected");
             Check(bar.Occupied.Any(r => r.Start == 0 && r.End >= width - 1) &&
                 bar.Occupied.Any(r => r.End == bar.Length && r.Length >= 2 * width - 1), "UIA finds top and bottom buttons");
+            surface.Visibility = Visibility.Collapsed;
+            await Task.Delay(80);
+            var missing = await Task.Run(() => TaskbarProbe.Probe(handle))
+                ?? throw new Exception("Losing UIA controls also lost the taskbar");
+            Check(missing.SameGeometry(bar) && missing.Occupied.Length == 0,
+                "hidden UIA controls leave the parent geometry available");
+            surface.Visibility = Visibility.Visible;
+            await Task.Delay(80);
+            var restored = await Task.Run(() => TaskbarProbe.Probe(handle));
+            Check(restored != null && restored.SameGeometry(bar) &&
+                restored.Occupied.ToHashSet().SetEquals(bar.Occupied), "UIA recovers the original controls");
+            await VerifyTaskbarRefreshAsync(bar, missing);
             var prefs = new Preferences(Position:left ? Anchor.Left : Anchor.Right, Theme:left ? Theme.Light : Theme.Dark);
             await VerifyVerticalStripAsync(bar, prefs, left ? "left" : "right");
             await VerifyVerticalStripAsync(bar, prefs with { Compact = true }, left ? "left-compact" : "right-compact");

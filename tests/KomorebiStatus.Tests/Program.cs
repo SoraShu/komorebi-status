@@ -43,6 +43,7 @@ internal static partial class Tests
             return;
         }
         PlacementTests();
+        TaskbarRefreshTests();
         TaskbarTipTests();
         SidePlacementTests();
         StripPlanTests();
