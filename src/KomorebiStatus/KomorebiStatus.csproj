@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Status.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.0.1</Version>
+    <Authors>SoraShu</Authors>
+    <Company>SoraShu</Company>
+    <Copyright>Copyright (c) 2026 SoraShu</Copyright>
+    <RepositoryUrl>https://github.com/SoraShu/komorebi-status</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Komorebi Status</Product>
+    <Description>Windows 任务栏上的 komorebi 工作区、布局与堆叠控制器</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Status.ico" />
+    <InternalsVisibleTo Include="KomorebiStatus.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Komorebi Status" Manufacturer="SoraShu" Version="$(var.Version)"
+           UpgradeCode="72D70088-B8E8-450F-ACF0-A6C04ADFC66D" Scope="perUser"
+           Language="1033" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Komorebi Status is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="none" />
+    <Icon Id="Status.ico" SourceFile="src\KomorebiStatus\Status.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Status.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/SoraShu/komorebi-status" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="Komorebi Status">
+        <Component Id="Application" Guid="45DD3C03-FAAB-47CB-ACCF-A29046A903A0">
+          <File Id="StatusExe" Source="$(var.Payload)\KomorebiStatus.exe" />
+          <File Id="Launcher" Source="$(var.Payload)\Start-with-whkd.cmd" />
+          <File Id="QuickStart" Source="$(var.Payload)\README.txt" />
+          <File Id="License" Source="$(var.Payload)\LICENSE" />
+          <File Id="RuntimeNotices" Source="$(var.Payload)\THIRD-PARTY-NOTICES.txt" />
+          <Shortcut Directory="AppMenu" Id="StatusShortcut" Name="Komorebi Status" Target="[#StatusExe]"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Status.ico" />
+          <Shortcut Directory="AppMenu" Id="CombinedShortcut" Name="Komorebi Status with whkd" Target="[#StatusExe]"
+                    Arguments="--start --whkd" WorkingDirectory="INSTALLFOLDER" Icon="Status.ico"
+                    Description="Start Komorebi Status, komorebi and whkd" />
+          <RegistryValue Root="HKCU" Key="Software\SoraShu\KomorebiStatus" Name="Version"
+                         Type="string" Value="[ProductVersion]" KeyPath="yes" />
+          <RemoveFolder Id="RemoveAppFolder" On="uninstall" />
+          <RemoveFolder Id="RemoveAppMenu" Directory="AppMenu" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenu" Name="Komorebi Status" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Komorebi Status" Level="1">
+      <ComponentRef Id="Application" />
+    </Feature>
+  </Package>
+</Wix>
